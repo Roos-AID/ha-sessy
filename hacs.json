@@ -1,7 +1,8 @@
 {
   "name": "Sessy",
-  "country": ["NL", "BE"],
-  "filename": "sessy.zip",
-  "homeassistant": "2026.11.0",
-  "zip_release": true
+  "country": [
+    "NL",
+    "BE"
+  ],
+  "homeassistant": "2026.11.0"
 }
