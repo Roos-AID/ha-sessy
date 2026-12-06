@@ -1,0 +1,34 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Sessy Plus power status",
+        "description": "IP-adres of hostnaam van de Sessy Plus. Gebruikersnaam en wachtwoord zijn de lokale API-gegevens (meestal op de sticker / in de Sessy-app).",
+        "data": {
+          "host": "Host",
+          "username": "Gebruikersnaam",
+          "password": "Wachtwoord"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Kan /api/v2/power/status op deze host niet bereiken.",
+      "invalid_auth": "Ongeldige gebruikersnaam of wachtwoord.",
+      "unexpected_response": "Het apparaat antwoordt, maar niet met een Sessy Plus power status."
+    },
+    "abort": {
+      "already_configured": "Deze Sessy Plus is al ingesteld."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Pollen en loggen",
+        "data": {
+          "scan_interval": "Poll-interval (seconden)",
+          "log_every_response": "Elke respons loggen op INFO-niveau"
+        }
+      }
+    }
+  }
+}
