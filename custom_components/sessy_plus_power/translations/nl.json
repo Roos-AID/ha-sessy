@@ -9,6 +9,15 @@
           "username": "Gebruikersnaam",
           "password": "Wachtwoord"
         }
+      },
+      "reconfigure": {
+        "title": "Sessy Plus-verbinding wijzigen",
+        "description": "Nieuw IP-adres of andere inloggegevens. Laat het wachtwoord leeg om het huidige te houden. Bestaande entiteiten en historie blijven behouden.",
+        "data": {
+          "host": "Host",
+          "username": "Gebruikersnaam",
+          "password": "Wachtwoord"
+        }
       }
     },
     "error": {
@@ -17,7 +26,8 @@
       "unexpected_response": "Het apparaat antwoordt, maar niet met een Sessy Plus power status."
     },
     "abort": {
-      "already_configured": "Deze Sessy Plus is al ingesteld."
+      "already_configured": "Deze Sessy Plus is al ingesteld.",
+      "reconfigure_successful": "Verbinding bijgewerkt."
     }
   },
   "options": {

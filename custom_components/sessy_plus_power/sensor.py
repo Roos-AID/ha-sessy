@@ -16,6 +16,7 @@ from homeassistant.const import (
     UnitOfElectricPotential,
     UnitOfFrequency,
     UnitOfPower,
+    UnitOfEnergy,
     EntityCategory,
     MATCH_ALL,
 )
@@ -40,6 +41,8 @@ _UNIT_RULES: dict[str, tuple] = {
 
 
 def _rule_for(key: str) -> tuple | None:
+    if key.endswith("_wh"):
+        return (SensorDeviceClass.ENERGY, UnitOfEnergy.WATT_HOUR, UnitOfEnergy.KILO_WATT_HOUR, 1)
     parts = [p for p in key.split(".") if not p.isdigit()]
     last = parts[-1] if parts else key
     if last in _UNIT_RULES:
@@ -88,7 +91,11 @@ class SessyPlusValueSensor(SessyPlusPowerEntity, SensorEntity):
             self._attr_device_class = device_class
             self._attr_native_unit_of_measurement = unit
             self._attr_suggested_unit_of_measurement = suggested
-            self._attr_state_class = SensorStateClass.MEASUREMENT
+            self._attr_state_class = (
+                SensorStateClass.TOTAL_INCREASING
+                if device_class == SensorDeviceClass.ENERGY
+                else SensorStateClass.MEASUREMENT
+            )
         elif isinstance(value, (int, float)):
             self._attr_state_class = SensorStateClass.MEASUREMENT
         if key.endswith((".index", ".phase")):
@@ -114,7 +121,7 @@ class SessyPlusRawSensor(SessyPlusPowerEntity, SensorEntity):
 
     def __init__(self, coordinator: SessyPlusPowerCoordinator) -> None:
         super().__init__(coordinator, "_raw")
-        self._attr_name = "Power status (raw)"
+        self._attr_name = "Status (raw)"
         self._last: datetime | None = dt_util.utcnow()
 
     @property
@@ -132,4 +139,5 @@ class SessyPlusRawSensor(SessyPlusPowerEntity, SensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        return (self.coordinator.data or {}).get("raw", {})
+        data = self.coordinator.data or {}
+        return {"power_status": data.get("raw"), "energy_status": data.get("energy_raw")}

@@ -20,4 +20,5 @@ async def async_get_config_entry_diagnostics(
         "options": dict(entry.options),
         "url": coordinator.api.url,
         "power_status": (coordinator.data or {}).get("raw"),
+        "energy_status": (coordinator.data or {}).get("energy_raw"),
     }

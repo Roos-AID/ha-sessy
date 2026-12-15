@@ -3,6 +3,8 @@
 DOMAIN = "sessy_plus_power"
 
 API_PATH = "/api/v2/power/status"
+ENERGY_API_PATH = "/api/v2/energy/status"
+ENERGY_PREFIX = "energy."
 
 CONF_LOG_INFO = "log_every_response"
 DEFAULT_SCAN_INTERVAL = 10  # seconds

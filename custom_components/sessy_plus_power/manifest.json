@@ -1,7 +1,9 @@
 {
   "domain": "sessy_plus_power",
   "name": "Sessy Plus Power Status",
-  "codeowners": ["@Roos-AID"],
+  "codeowners": [
+    "@Roos-AID"
+  ],
   "config_flow": true,
   "dependencies": [],
   "documentation": "https://github.com/Roos-AID/ha-sessy",
@@ -9,5 +11,5 @@
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/Roos-AID/ha-sessy/issues",
   "requirements": [],
-  "version": "0.1.0"
+  "version": "0.2.0"
 }

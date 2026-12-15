@@ -9,6 +9,15 @@
           "username": "Username",
           "password": "Password"
         }
+      },
+      "reconfigure": {
+        "title": "Change Sessy Plus connection",
+        "description": "New IP address or credentials. Leave the password empty to keep the current one. Existing entities and history are kept.",
+        "data": {
+          "host": "Host",
+          "username": "Username",
+          "password": "Password"
+        }
       }
     },
     "error": {
@@ -17,7 +26,8 @@
       "unexpected_response": "The device answered, but not with a Sessy Plus power status."
     },
     "abort": {
-      "already_configured": "This Sessy Plus is already configured."
+      "already_configured": "This Sessy Plus is already configured.",
+      "reconfigure_successful": "Connection updated."
     }
   },
   "options": {

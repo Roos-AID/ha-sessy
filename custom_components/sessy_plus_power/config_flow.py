@@ -26,44 +26,73 @@ _LOGGER = logging.getLogger(__name__)
 class SessyPlusPowerConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
-    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            host = normalize_host(user_input[CONF_HOST])
-            await self.async_set_unique_id(host)
-            self._abort_if_unique_id_configured()
-            api = SessyPlusPowerApi(
-                async_get_clientsession(self.hass),
-                host,
-                user_input.get(CONF_USERNAME),
-                user_input.get(CONF_PASSWORD),
-            )
-            try:
-                data, raw = await api.get_power_status()
-            except SessyPlusAuthError:
-                errors["base"] = "invalid_auth"
-            except SessyPlusError as err:
-                _LOGGER.warning("Sessy Plus test request failed: %s", err)
-                errors["base"] = "cannot_connect"
-            else:
-                if "sessy" not in data:
-                    _LOGGER.warning("Unexpected power status response: %s", raw)
-                    errors["base"] = "unexpected_response"
-                else:
-                    _LOGGER.info("Sessy Plus power status test OK: %s", raw)
-                    return self.async_create_entry(
-                        title=f"Sessy Plus {host.split('://', 1)[1]}",
-                        data={**user_input, CONF_HOST: host},
-                    )
+    async def _async_test(self, user_input: dict[str, Any]) -> tuple[str, dict[str, str]]:
+        """Return (normalized host, errors) after calling power/status once."""
+        host = normalize_host(user_input[CONF_HOST])
+        api = SessyPlusPowerApi(
+            async_get_clientsession(self.hass),
+            host,
+            user_input.get(CONF_USERNAME),
+            user_input.get(CONF_PASSWORD),
+        )
+        try:
+            data, raw = await api.get_power_status()
+        except SessyPlusAuthError:
+            return host, {"base": "invalid_auth"}
+        except SessyPlusError as err:
+            _LOGGER.warning("Sessy Plus test request failed: %s", err)
+            return host, {"base": "cannot_connect"}
+        if "sessy" not in data:
+            _LOGGER.warning("Unexpected power status response: %s", raw)
+            return host, {"base": "unexpected_response"}
+        _LOGGER.info("Sessy Plus power status test OK: %s", raw)
+        return host, {}
 
-        schema = vol.Schema(
+    @staticmethod
+    def _schema(defaults: dict[str, Any]) -> vol.Schema:
+        return vol.Schema(
             {
-                vol.Required(CONF_HOST, default=(user_input or {}).get(CONF_HOST, "")): str,
-                vol.Optional(CONF_USERNAME, default=(user_input or {}).get(CONF_USERNAME, "")): str,
+                vol.Required(CONF_HOST, default=defaults.get(CONF_HOST, "")): str,
+                vol.Optional(CONF_USERNAME, default=defaults.get(CONF_USERNAME, "")): str,
                 vol.Optional(CONF_PASSWORD, default=""): str,
             }
         )
-        return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
+
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            await self.async_set_unique_id(normalize_host(user_input[CONF_HOST]))
+            self._abort_if_unique_id_configured()
+            host, errors = await self._async_test(user_input)
+            if not errors:
+                return self.async_create_entry(
+                    title=f"Sessy Plus {host.split('://', 1)[1]}",
+                    data={**user_input, CONF_HOST: host},
+                )
+        return self.async_show_form(
+            step_id="user", data_schema=self._schema(user_input or {}), errors=errors
+        )
+
+    async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Change host (new IP) or credentials; entities and history are kept."""
+        entry = self._get_reconfigure_entry()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            if not user_input.get(CONF_PASSWORD):
+                # Empty password field = keep the stored one.
+                user_input = {**user_input, CONF_PASSWORD: entry.data.get(CONF_PASSWORD, "")}
+            host, errors = await self._async_test(user_input)
+            if not errors:
+                return self.async_update_reload_and_abort(
+                    entry, data_updates={**user_input, CONF_HOST: host}
+                )
+        defaults = user_input or {
+            CONF_HOST: entry.data[CONF_HOST].split("://", 1)[-1],
+            CONF_USERNAME: entry.data.get(CONF_USERNAME, ""),
+        }
+        return self.async_show_form(
+            step_id="reconfigure", data_schema=self._schema(defaults), errors=errors
+        )
 
     @staticmethod
     @callback
