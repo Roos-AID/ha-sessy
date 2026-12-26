@@ -186,6 +186,12 @@ const STYLE = `
   .log th, .log td { text-align: left; vertical-align: top; }
   .log td:first-child { white-space: nowrap; }
   .log td:last-child { overflow-wrap: anywhere; }
+  @media (max-width: 600px) {
+    .log tr { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--divider-color); }
+    .log tr:first-child { display: none; }
+    .log td { border: 0; padding: 4px 8px; }
+    .log td:last-child { flex-basis: 100%; padding-top: 0; }
+  }
   pre { white-space: pre-wrap; font-size: 12px; }
   summary { cursor: pointer; }
 `;
