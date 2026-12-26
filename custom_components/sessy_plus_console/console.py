@@ -13,9 +13,11 @@ from .const import (
     COMMANDS,
     CONNECT_TIMEOUT,
     CONSOLE_PATH,
+    FIRMWARE_PATH,
     FIRST_REPLY_TIMEOUT,
     QUIET_TIME,
 )
+from .supported_firmware import SUPPORTED_FIRMWARE
 
 # Device log lines are sent in color and can appear in the middle of a reply.
 _LOG_LINE = re.compile(r"\x1b\[0;\d+m[EWIDV] \(.*?\x1b\[0m\r?\n?", re.DOTALL)
@@ -36,6 +38,14 @@ class ConsoleError(Exception):
 
 class ConsoleAuthError(ConsoleError):
     """Invalid username or password."""
+
+
+class UnsupportedFirmwareError(ConsoleError):
+    """The device runs a firmware version that has not been checked."""
+
+    def __init__(self, version: str) -> None:
+        super().__init__(f"Firmware {version} is not supported")
+        self.version = version
 
 
 def normalize_host(host: str) -> str:
@@ -114,26 +124,48 @@ class SessyConsole:
     ) -> None:
         self._session = session
         self._url = f"{normalize_host(host)}{CONSOLE_PATH}"
+        self._firmware_url = f"{normalize_host(host)}{FIRMWARE_PATH}"
         self._headers = {
             "Authorization": aiohttp.encode_basic_auth(username, password)
         }
         self._lock = asyncio.Lock()
 
-    async def async_test(self) -> None:
-        """Open and close the console without sending a command."""
-        ws = await self._connect()
-        await ws.close()
+    async def async_get_firmware(self) -> str:
+        """Return the installed firmware version from the official API."""
+        try:
+            async with self._session.get(
+                self._firmware_url,
+                headers=self._headers,
+                timeout=aiohttp.ClientTimeout(total=CONNECT_TIMEOUT),
+            ) as response:
+                if response.status in (401, 403):
+                    raise ConsoleAuthError(
+                        f"HTTP {response.status} from {self._firmware_url}"
+                    )
+                response.raise_for_status()
+                data = await response.json(content_type=None)
+            return str(data["self"]["installed_firmware"]["version"])
+        except (aiohttp.ClientError, OSError, TimeoutError, ValueError) as err:
+            raise ConsoleError(f"Cannot read {self._firmware_url}: {err!r}") from err
+        except (KeyError, TypeError) as err:
+            raise ConsoleError(f"No firmware version in {self._firmware_url}") from err
 
-    async def async_read_all(self) -> dict[str, dict[str, Any]]:
-        """Run every read command and return its rows, raw text and error."""
+    async def async_read_all(self) -> tuple[str, dict[str, dict[str, Any]]]:
+        """Return the firmware version and the rows, raw text and error per command.
+
+        The console is not even opened when the firmware is not supported.
+        """
         async with self._lock:
+            firmware = await self.async_get_firmware()
+            if firmware not in SUPPORTED_FIRMWARE:
+                raise UnsupportedFirmwareError(firmware)
             ws = await self._connect()
             try:
                 await self._receive_until_quiet(ws, QUIET_TIME)  # greeting
                 results: dict[str, dict[str, Any]] = {}
                 for command in COMMANDS:
                     results[command] = await self._run(ws, command)
-                return results
+                return firmware, results
             except (aiohttp.ClientError, OSError) as err:
                 raise ConsoleError(f"Connection to {self._url} lost: {err!r}") from err
             finally:

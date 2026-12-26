@@ -1,9 +1,10 @@
 """Constants for the Sessy Plus Console integration."""
 
 DOMAIN = "sessy_plus_console"
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 
 CONSOLE_PATH = "/ws_console"
+FIRMWARE_PATH = "/api/v1/ota/status"
 
 # The only commands this integration can ever send. The console can also change
 # settings and brick the device, so never build a command from user input.

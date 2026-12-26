@@ -78,15 +78,37 @@ REPLIES = {
 LOG_LINE = "\x1b[0;32mI (12:24:41.715) ws_console: New websocket client accepted\x1b[0m\n"
 
 
-def create_app(replies: dict[str, str] | None = None) -> web.Application:
-    """Return the fake device; app["received"] lists every command it got."""
+def create_app(
+    replies: dict[str, str] | None = None, firmware: str = "998.1120.4"
+) -> web.Application:
+    """Return the fake device; app["received"] lists every command it got.
+
+    app["opened"] counts how often the console was opened.
+    """
     replies = REPLIES if replies is None else replies
 
+    def authorized(request: web.Request) -> bool:
+        return request.headers.get("Authorization") == encode_basic_auth(
+            USERNAME, PASSWORD
+        )
+
+    async def ota_status(request: web.Request) -> web.Response:
+        if not authorized(request):
+            return web.Response(status=401)
+        return web.json_response(
+            {
+                "status": "ok",
+                "self": {"installed_firmware": {"version": firmware}},
+                "serial": {"installed_firmware": {"version": ""}},
+            }
+        )
+
     async def console(request: web.Request) -> web.StreamResponse:
-        if request.headers.get("Authorization") != encode_basic_auth(USERNAME, PASSWORD):
+        if not authorized(request):
             return web.Response(status=401, headers={"WWW-Authenticate": "Basic"})
         ws = web.WebSocketResponse()
         await ws.prepare(request)
+        request.app["opened"].append(True)
         await ws.send_str(LOG_LINE)
         async for message in ws:
             request.app["received"].append(message.data)
@@ -100,5 +122,7 @@ def create_app(replies: dict[str, str] | None = None) -> web.Application:
 
     app = web.Application()
     app["received"] = []
+    app["opened"] = []
+    app.router.add_get("/api/v1/ota/status", ota_status)
     app.router.add_get("/ws_console", console)
     return app

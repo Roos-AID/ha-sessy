@@ -12,4 +12,11 @@ stuurt alleen deze vaste leescommando's: `ns_device_info 1` t/m `4`, `bms_stats`
 `bms_pack_data` (zie `COMMANDS` in `const.py`). De console kan ook instellingen wijzigen;
 voeg daarom geen vrije invoer toe.
 
-De console is geen officiële API en kan na een firmware-update veranderen.
+## Ondersteunde firmware
+
+De console is geen officiële API en kan na een firmware-update veranderen. Bij elke
+uitlezing vraagt de integratie daarom eerst via de API de firmwareversie op. Staat die niet
+in de tabel in `supported_firmware.py`, dan wordt de console niet geopend en zie je een melding.
+
+Nieuwe versie toevoegen: controleer de leescommando's in de console en voeg daarna in
+`supported_firmware.py` een regel toe.

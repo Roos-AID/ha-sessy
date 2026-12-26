@@ -21,7 +21,7 @@
       }
     },
     "error": {
-      "cannot_connect": "Cannot open the console on this address.",
+      "cannot_connect": "Cannot read the firmware version of a Sessy Plus on this address.",
       "invalid_auth": "Invalid username or password."
     },
     "abort": {

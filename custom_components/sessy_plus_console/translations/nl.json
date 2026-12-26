@@ -21,7 +21,7 @@
       }
     },
     "error": {
-      "cannot_connect": "De console op dit adres is niet te openen.",
+      "cannot_connect": "Op dit adres is geen firmwareversie van een Sessy Plus te lezen.",
       "invalid_auth": "Onjuiste gebruikersnaam of wachtwoord."
     },
     "abort": {

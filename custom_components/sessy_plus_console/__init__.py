@@ -17,8 +17,14 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 
-from .console import ConsoleAuthError, ConsoleError, SessyConsole
+from .console import (
+    ConsoleAuthError,
+    ConsoleError,
+    SessyConsole,
+    UnsupportedFirmwareError,
+)
 from .const import DOMAIN, PANEL_ELEMENT, PANEL_URL, STATIC_URL, VERSION
+from .supported_firmware import SUPPORTED_FIRMWARE
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -103,7 +109,17 @@ async def ws_read(
         return
     console: SessyConsole = entry.runtime_data
     try:
-        commands = await console.async_read_all()
+        firmware, commands = await console.async_read_all()
+    except UnsupportedFirmwareError as err:
+        connection.send_result(
+            msg["id"],
+            {
+                "supported": False,
+                "firmware": err.version,
+                "supported_firmware": list(SUPPORTED_FIRMWARE),
+            },
+        )
+        return
     except ConsoleAuthError as err:
         connection.send_error(msg["id"], "invalid_auth", str(err))
         return
@@ -111,5 +127,11 @@ async def ws_read(
         connection.send_error(msg["id"], "cannot_connect", str(err))
         return
     connection.send_result(
-        msg["id"], {"read_at": dt_util.utcnow().isoformat(), "commands": commands}
+        msg["id"],
+        {
+            "supported": True,
+            "firmware": firmware,
+            "read_at": dt_util.utcnow().isoformat(),
+            "commands": commands,
+        },
     )

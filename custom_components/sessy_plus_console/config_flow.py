@@ -37,7 +37,7 @@ class SessyConsoleConfigFlow(ConfigFlow, domain=DOMAIN):
             data[CONF_PASSWORD],
         )
         try:
-            await console.async_test()
+            await console.async_get_firmware()
         except ConsoleAuthError:
             return {"base": "invalid_auth"}
         except ConsoleError as err:

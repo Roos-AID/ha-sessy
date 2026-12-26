@@ -24,6 +24,8 @@ const NL = {
   speed: "Toerental",
   raw: "Ruwe console-uitvoer",
   noData: "Geen antwoord op",
+  unsupported: (version, supported) =>
+    `Firmware ${version} wordt niet ondersteund. Er is niets uitgelezen uit de console. Ondersteund: ${supported}.`,
   noDevices: "Er is geen Sessy Plus ingesteld.",
   invalid_auth: "De Sessy weigert de login. Pas die aan bij de integratie.",
   cannot_connect: "De console van de Sessy is niet bereikbaar.",
@@ -54,6 +56,8 @@ const EN = {
   speed: "Speed",
   raw: "Raw console output",
   noData: "No reply to",
+  unsupported: (version, supported) =>
+    `Firmware ${version} is not supported. Nothing was read from the console. Supported: ${supported}.`,
   noDevices: "No Sessy Plus is configured.",
   invalid_auth: "The Sessy refuses the login. Change it in the integration.",
   cannot_connect: "The Sessy console cannot be reached.",
@@ -273,7 +277,7 @@ class SessyPlusConsolePanel extends HTMLElement {
       });
       bar.append(select);
     }
-    if (this._result) {
+    if (this._result?.supported) {
       const time = new Date(this._result.read_at).toLocaleString(this._hass.language, {
         dateStyle: "medium",
         timeStyle: "medium",
@@ -282,7 +286,7 @@ class SessyPlusConsolePanel extends HTMLElement {
             ? this._hass.config?.time_zone
             : undefined,
       });
-      bar.append(el("span", { textContent: `${this._t("readAt")} ${time}` }));
+      bar.append(el("span", { textContent: `${this._t("readAt")} ${time}, firmware ${this._result.firmware}` }));
     }
     main.append(bar);
 
@@ -291,6 +295,16 @@ class SessyPlusConsolePanel extends HTMLElement {
     }
     if (this._devices && !this._devices.length) {
       main.append(el("p", { textContent: this._t("noDevices") }));
+    } else if (this._result && !this._result.supported) {
+      main.append(
+        el("div", {
+          className: "error",
+          textContent: this._t("unsupported")(
+            this._result.firmware,
+            this._result.supported_firmware.join(", ")
+          ),
+        })
+      );
     } else if (this._result) {
       this._renderResult(main);
     } else if (!this._error) {

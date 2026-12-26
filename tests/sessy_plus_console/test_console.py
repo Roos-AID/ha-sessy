@@ -86,10 +86,28 @@ async def test_nothing_is_read_until_asked(hass, device, hass_ws_client):
 
     message = await _read(await hass_ws_client(hass), entry.entry_id)
     assert message["success"]
+    assert message["result"]["firmware"] == "998.1120.4"
     commands = message["result"]["commands"]
     assert device.app["received"] == list(COMMANDS)
     assert {name: data["raw"] for name, data in commands.items()} == REPLIES
     assert all(data["error"] is None for data in commands.values())
+
+
+@pytest.mark.parametrize("firmware", ["998.1120.5", "998.1120.40", ""])
+async def test_unsupported_firmware_does_not_open_console(
+    hass, hass_ws_client, firmware
+):
+    server = TestServer(create_app(firmware=firmware))
+    await server.start_server()
+    entry = await _add_entry(hass, server)
+    message = await _read(await hass_ws_client(hass), entry.entry_id)
+    assert message["result"] == {
+        "supported": False,
+        "firmware": firmware,
+        "supported_firmware": ["998.1120.4"],
+    }
+    assert server.app["opened"] == []
+    await server.close()
 
 
 async def test_caller_cannot_pass_a_command(hass, device, hass_ws_client):
