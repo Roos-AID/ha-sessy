@@ -1,10 +1,9 @@
-// Sessy Console panel: reads the console once per button press and shows tables.
+// Sessy Console panel: each button reads its own data once and shows the tables.
 
 const NL = {
-  read: "Uitlezen",
   reading: "Bezig met uitlezen…",
   intro:
-    "Druk op Uitlezen om de console van de Sessy één keer uit te lezen. Er wordt niets gewijzigd.",
+    "Druk op een knop om die gegevens één keer uit de console van de Sessy te lezen. Er wordt niets gewijzigd.",
   readAt: "Uitgelezen op",
   inverters: "Omvormers",
   inverter: "Omvormer",
@@ -17,8 +16,9 @@ const NL = {
   spread: "verschil",
   temps: "Accutemperaturen",
   sensor: "Sensor",
+  errors: "Fouten",
   switch: "Network switch",
-  phases: "Net en zon per fase",
+  phases: "AC: net en zon per fase",
   fans: "Ventilatoren",
   fan: "Ventilator",
   speed: "Toerental",
@@ -39,10 +39,9 @@ const NL = {
 };
 
 const EN = {
-  read: "Read",
   reading: "Reading…",
   intro:
-    "Press Read to read the Sessy console once. Nothing on the device is changed.",
+    "Press a button to read that data once from the Sessy console. Nothing on the device is changed.",
   readAt: "Read at",
   inverters: "Inverters",
   inverter: "Inverter",
@@ -55,8 +54,9 @@ const EN = {
   spread: "difference",
   temps: "Battery temperatures",
   sensor: "Sensor",
+  errors: "Errors",
   switch: "Network switch",
-  phases: "Grid and solar per phase",
+  phases: "AC: grid and solar per phase",
   fans: "Fans",
   fan: "Fan",
   speed: "Speed",
@@ -146,6 +146,8 @@ const NAMES_NL = {
   "Pack production dates": "Productiedatums",
 };
 
+// The groups of COMMAND_GROUPS in const.py, one button each.
+const GROUPS = ["inverters", "bms", "errors"];
 const INVERTERS = ["ns_device_info 2", "ns_device_info 3", "ns_device_info 4"];
 const FAULT_NAMES = new Set(["Errors", "Error", "Warnings", "Error bits"]);
 
@@ -159,6 +161,8 @@ const STYLE = `
   .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; }
   button { font: inherit; font-weight: 500; padding: 10px 20px; border: 0; border-radius: 20px;
     cursor: pointer; background: var(--primary-color); color: var(--text-primary-color, #fff); }
+  .bar:has(.active) button:not(.active) { color: var(--primary-color); background: transparent;
+    box-shadow: inset 0 0 0 1px var(--primary-color); }
   button:disabled { opacity: 0.6; cursor: default; }
   select { font: inherit; padding: 8px; border-radius: 8px; color: inherit;
     background: var(--card-background-color); border: 1px solid var(--divider-color); }
@@ -209,6 +213,7 @@ class SessyPlusConsolePanel extends HTMLElement {
     this._devices = null;
     this._entryId = null;
     this._busy = false;
+    this._group = null;
     this._result = null;
     this._error = null;
   }
@@ -250,8 +255,10 @@ class SessyPlusConsolePanel extends HTMLElement {
     this._render();
   }
 
-  async _read() {
+  async _read(group) {
     this._busy = true;
+    this._group = group;
+    this._result = null;
     this._error = null;
     this._render();
     const entryId = this._entryId;
@@ -259,6 +266,7 @@ class SessyPlusConsolePanel extends HTMLElement {
       const result = await this._hass.callWS({
         type: "sessy_plus_console/read",
         entry_id: entryId,
+        group,
       });
       if (entryId === this._entryId) this._result = result;
     } catch (err) {
@@ -275,12 +283,16 @@ class SessyPlusConsolePanel extends HTMLElement {
     this._menu.narrow = this._narrow;
 
     const main = el("main");
-    const button = el("button", {
-      textContent: this._t(this._busy ? "reading" : "read"),
-      disabled: this._busy || !this._entryId,
-    });
-    button.addEventListener("click", () => this._read());
-    const bar = el("div", { className: "bar" }, button);
+    const bar = el("div", { className: "bar" });
+    for (const group of GROUPS) {
+      const button = el("button", {
+        textContent: this._t(group),
+        className: group === this._group ? "active" : "",
+        disabled: this._busy || !this._entryId,
+      });
+      button.addEventListener("click", () => this._read(group));
+      bar.append(button);
+    }
     if (this._devices?.length > 1) {
       const select = el("select", { disabled: this._busy });
       for (const device of this._devices) {
@@ -294,12 +306,14 @@ class SessyPlusConsolePanel extends HTMLElement {
       }
       select.addEventListener("change", () => {
         this._entryId = select.value;
+        this._group = null;
         this._result = null;
         this._error = null;
         this._render();
       });
       bar.append(select);
     }
+    if (this._busy) bar.append(el("span", { textContent: this._t("reading") }));
     if (this._result?.supported) {
       const time = new Date(this._result.read_at).toLocaleString(this._hass.language, {
         dateStyle: "medium",
@@ -330,7 +344,7 @@ class SessyPlusConsolePanel extends HTMLElement {
       );
     } else if (this._result) {
       this._renderResult(main);
-    } else if (!this._error) {
+    } else if (!this._error && !this._busy) {
       main.append(el("p", { textContent: this._t("intro") }));
     }
 
@@ -355,14 +369,15 @@ class SessyPlusConsolePanel extends HTMLElement {
       );
     }
 
-    const inverters = INVERTERS.map(rows);
-    this._table(
-      main,
-      this._t("inverters"),
-      INVERTERS.map((_, index) => `${this._t("inverter")} ${index}`),
-      this._merge(inverters)
+    // AC values first, then the inverters, then the rest of the network switch.
+    this._renderSwitch(main, rows("ns_device_info 1"), () =>
+      this._table(
+        main,
+        this._t("inverters"),
+        INVERTERS.map((_, index) => `${this._t("inverter")} ${index}`),
+        this._merge(INVERTERS.map(rows))
+      )
     );
-    this._renderSwitch(main, rows("ns_device_info 1"));
     this._table(main, this._t("bms"), null, this._merge([rows("bms_stats")]));
 
     const packRows = rows("bms_pack_data");
@@ -389,7 +404,7 @@ class SessyPlusConsolePanel extends HTMLElement {
     );
   }
 
-  _renderSwitch(main, rows) {
+  _renderSwitch(main, rows, renderInverters) {
     const general = [];
     const fans = [];
     const phases = new Map();
@@ -414,13 +429,14 @@ class SessyPlusConsolePanel extends HTMLElement {
         general.push(row);
       }
     }
-    this._table(main, this._t("fans"), [this._t("speed")], fans);
     this._table(
       main,
       this._t("phases"),
       ["L1", "L2", "L3"],
       [...phases].map(([name, cells]) => [this._name(name), Array.from({ length: 3 }, (_, i) => cells[i])])
     );
+    renderInverters();
+    this._table(main, this._t("fans"), [this._t("speed")], fans);
     this._table(main, this._t("switch"), null, this._merge([general]));
   }
 

@@ -10,7 +10,7 @@ from homeassistant.components.frontend import DATA_PANELS
 from homeassistant.config_entries import SOURCE_RECONFIGURE, SOURCE_USER
 from homeassistant.setup import async_setup_component
 
-from custom_components.sessy_plus_console.const import COMMANDS, DOMAIN, PANEL_URL
+from custom_components.sessy_plus_console.const import COMMAND_GROUPS, DOMAIN, PANEL_URL
 from custom_components.sessy_plus_console.console import (
     clean_output,
     parse_error_log,
@@ -54,9 +54,9 @@ async def _add_entry(hass, server, password=PASSWORD):
     return entry
 
 
-async def _read(client, entry_id, **extra):
+async def _read(client, entry_id, group="bms", **extra):
     await client.send_json_auto_id(
-        {"type": f"{DOMAIN}/read", "entry_id": entry_id, **extra}
+        {"type": f"{DOMAIN}/read", "entry_id": entry_id, "group": group, **extra}
     )
     return await client.receive_json()
 
@@ -98,17 +98,20 @@ def test_parse_error_log():
     assert parse_error_log("\n") == []
 
 
-async def test_nothing_is_read_until_asked(hass, device, hass_ws_client):
+@pytest.mark.parametrize("group", COMMAND_GROUPS)
+async def test_only_the_asked_group_is_read(hass, device, hass_ws_client, group):
     entry = await _add_entry(hass, device)
     assert PANEL_URL in hass.data[DATA_PANELS]
     assert device.app["received"] == []
 
-    message = await _read(await hass_ws_client(hass), entry.entry_id)
+    message = await _read(await hass_ws_client(hass), entry.entry_id, group)
     assert message["success"]
     assert message["result"]["firmware"] == "998.1120.4"
     commands = message["result"]["commands"]
-    assert device.app["received"] == list(COMMANDS)
-    assert {name: data["raw"] for name, data in commands.items()} == REPLIES
+    assert device.app["received"] == list(COMMAND_GROUPS[group])
+    assert {name: data["raw"] for name, data in commands.items()} == {
+        name: REPLIES[name] for name in COMMAND_GROUPS[group]
+    }
     assert all(data["error"] is None for data in commands.values())
 
 
@@ -131,10 +134,9 @@ async def test_unsupported_firmware_does_not_open_console(
 
 async def test_caller_cannot_pass_a_command(hass, device, hass_ws_client):
     entry = await _add_entry(hass, device)
-    message = await _read(
-        await hass_ws_client(hass), entry.entry_id, command="nvs_set"
-    )
-    assert not message["success"]
+    client = await hass_ws_client(hass)
+    assert not (await _read(client, entry.entry_id, command="nvs_set"))["success"]
+    assert not (await _read(client, entry.entry_id, group="nvs_set"))["success"]
     assert device.app["received"] == []
 
 
@@ -155,15 +157,16 @@ async def test_wrong_password_and_offline(hass, device, hass_ws_client):
 
 
 async def test_missing_reply_keeps_the_rest(hass, hass_ws_client):
-    replies = {name: text for name, text in REPLIES.items() if name not in ("bms_stats", "errors")}
+    replies = {"bms_pack_data": REPLIES["bms_pack_data"]}
     server = TestServer(create_app(replies))
     await server.start_server()
     entry = await _add_entry(hass, server)
-    message = await _read(await hass_ws_client(hass), entry.entry_id)
-    commands = message["result"]["commands"]
+    client = await hass_ws_client(hass)
+    commands = (await _read(client, entry.entry_id))["result"]["commands"]
     assert commands["bms_stats"]["error"] == "no_data"
-    assert (commands["errors"]["error"], commands["errors"]["entries"]) == (None, [])
     assert commands["bms_pack_data"]["raw"] == REPLIES["bms_pack_data"]
+    commands = (await _read(client, entry.entry_id, "errors"))["result"]["commands"]
+    assert commands["errors"] == {"entries": [], "raw": "", "error": None}
     await server.close()
 
 

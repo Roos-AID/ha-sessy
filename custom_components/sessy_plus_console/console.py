@@ -10,7 +10,7 @@ import aiohttp
 
 from .const import (
     COMMAND_TIMEOUT,
-    COMMANDS,
+    COMMAND_GROUPS,
     CONNECT_TIMEOUT,
     CONSOLE_PATH,
     ERROR_LOG_COMMAND,
@@ -178,8 +178,8 @@ class SessyConsole:
         except (KeyError, TypeError) as err:
             raise ConsoleError(f"No firmware version in {self._firmware_url}") from err
 
-    async def async_read_all(self) -> tuple[str, dict[str, dict[str, Any]]]:
-        """Return the firmware version and the rows, raw text and error per command.
+    async def async_read(self, group: str) -> tuple[str, dict[str, dict[str, Any]]]:
+        """Run one group of commands; return the firmware version and the replies.
 
         The console is not even opened when the firmware is not supported.
         """
@@ -191,7 +191,7 @@ class SessyConsole:
             try:
                 await self._receive_until_quiet(ws, QUIET_TIME)  # greeting
                 results: dict[str, dict[str, Any]] = {}
-                for command in COMMANDS:
+                for command in COMMAND_GROUPS[group]:
                     results[command] = await self._run(ws, command)
                 return firmware, results
             except (aiohttp.ClientError, OSError) as err:

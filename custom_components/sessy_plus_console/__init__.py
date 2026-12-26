@@ -23,7 +23,14 @@ from .console import (
     SessyConsole,
     UnsupportedFirmwareError,
 )
-from .const import DOMAIN, PANEL_ELEMENT, PANEL_URL, STATIC_URL, VERSION
+from .const import (
+    COMMAND_GROUPS,
+    DOMAIN,
+    PANEL_ELEMENT,
+    PANEL_URL,
+    STATIC_URL,
+    VERSION,
+)
 from .supported_firmware import SUPPORTED_FIRMWARE
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -91,14 +98,18 @@ def ws_devices(
 
 
 @websocket_api.websocket_command(
-    {vol.Required("type"): f"{DOMAIN}/read", vol.Required("entry_id"): str}
+    {
+        vol.Required("type"): f"{DOMAIN}/read",
+        vol.Required("entry_id"): str,
+        vol.Required("group"): vol.In(COMMAND_GROUPS),
+    }
 )
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_read(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """Read the console once. The commands are fixed; the caller cannot pass any."""
+    """Read one group once. The commands are fixed; the caller cannot pass any."""
     entry = hass.config_entries.async_get_entry(msg["entry_id"])
     if (
         entry is None
@@ -109,7 +120,7 @@ async def ws_read(
         return
     console: SessyConsole = entry.runtime_data
     try:
-        firmware, commands = await console.async_read_all()
+        firmware, commands = await console.async_read(msg["group"])
     except UnsupportedFirmwareError as err:
         connection.send_result(
             msg["id"],
