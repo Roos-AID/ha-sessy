@@ -168,6 +168,7 @@ const STYLE = `
     background: var(--card-background-color); border: 1px solid var(--divider-color); }
   section { margin-bottom: 16px; padding: 16px; border-radius: 12px; overflow-x: auto;
     background: var(--card-background-color); border: 1px solid var(--divider-color); }
+  section section { margin: 16px 0 0; padding: 0; border: 0; }
   h2 { margin: 0 0 8px; font-size: 18px; font-weight: 500; }
   h2 small { font-size: 14px; font-weight: 400; color: var(--secondary-text-color); }
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -369,7 +370,7 @@ class SessyPlusConsolePanel extends HTMLElement {
       );
     }
 
-    // AC values first, then the inverters, then the rest of the network switch.
+    // AC values and fans first, then the inverters, then the rest of the network switch.
     this._renderSwitch(main, rows("ns_device_info 1"), () =>
       this._table(
         main,
@@ -429,14 +430,15 @@ class SessyPlusConsolePanel extends HTMLElement {
         general.push(row);
       }
     }
-    this._table(
+    const ac = this._table(
       main,
       this._t("phases"),
       ["L1", "L2", "L3"],
       [...phases].map(([name, cells]) => [this._name(name), Array.from({ length: 3 }, (_, i) => cells[i])])
     );
+    // The fans belong to the AC block, so they share its card.
+    this._table(ac ?? main, this._t("fans"), [this._t("speed")], fans);
     renderInverters();
-    this._table(main, this._t("fans"), [this._t("speed")], fans);
     this._table(main, this._t("switch"), null, this._merge([general]));
   }
 
@@ -505,7 +507,7 @@ class SessyPlusConsolePanel extends HTMLElement {
   }
 
   _table(main, title, columns, lines) {
-    if (!lines.length) return;
+    if (!lines.length) return null;
     const table = el("table");
     if (columns) {
       table.append(
@@ -527,7 +529,9 @@ class SessyPlusConsolePanel extends HTMLElement {
         )
       );
     }
-    main.append(el("section", {}, el("h2", { textContent: title }), table));
+    const section = el("section", {}, el("h2", { textContent: title }), table);
+    main.append(section);
+    return section;
   }
 
   // `measured` holds the rows that count for the lowest and highest value.

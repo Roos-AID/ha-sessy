@@ -1,7 +1,7 @@
 """Constants for the Sessy Plus Console integration."""
 
 DOMAIN = "sessy_plus_console"
-VERSION = "0.4.0"
+VERSION = "0.4.1"
 
 CONSOLE_PATH = "/ws_console"
 FIRMWARE_PATH = "/api/v1/ota/status"
