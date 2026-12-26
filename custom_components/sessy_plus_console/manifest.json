@@ -1,0 +1,20 @@
+{
+  "domain": "sessy_plus_console",
+  "name": "Sessy Plus Console",
+  "codeowners": [
+    "@Roos-AID"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "frontend",
+    "http",
+    "panel_custom",
+    "websocket_api"
+  ],
+  "documentation": "https://github.com/Roos-AID/ha-sessy",
+  "integration_type": "device",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/Roos-AID/ha-sessy/issues",
+  "requirements": [],
+  "version": "0.4.1"
+}

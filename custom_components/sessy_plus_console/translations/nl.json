@@ -1,0 +1,32 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Sessy Plus-console",
+        "description": "Gebruik dezelfde login als voor de webpagina van de Sessy Plus. Er wordt alleen een vaste lijst leescommando's verstuurd, en alleen als je op de knop op de pagina Sessy Console drukt.",
+        "data": {
+          "host": "IP-adres of hostnaam",
+          "username": "Gebruikersnaam",
+          "password": "Wachtwoord"
+        }
+      },
+      "reconfigure": {
+        "title": "Verbinding wijzigen",
+        "description": "Laat het wachtwoord leeg om het huidige te behouden.",
+        "data": {
+          "host": "IP-adres of hostnaam",
+          "username": "Gebruikersnaam",
+          "password": "Wachtwoord"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Op dit adres is geen firmwareversie van een Sessy Plus te lezen.",
+      "invalid_auth": "Onjuiste gebruikersnaam of wachtwoord."
+    },
+    "abort": {
+      "already_configured": "Deze Sessy Plus is al ingesteld.",
+      "reconfigure_successful": "Verbinding bijgewerkt."
+    }
+  }
+}
