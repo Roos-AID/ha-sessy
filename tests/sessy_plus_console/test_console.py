@@ -1,0 +1,159 @@
+"""Tests for the Sessy Plus Console integration."""
+
+from unittest.mock import patch
+
+import pytest
+from aiohttp.test_utils import TestServer
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from homeassistant.components.frontend import DATA_PANELS
+from homeassistant.config_entries import SOURCE_RECONFIGURE, SOURCE_USER
+from homeassistant.setup import async_setup_component
+
+from custom_components.sessy_plus_console.const import COMMANDS, DOMAIN, PANEL_URL
+from custom_components.sessy_plus_console.console import clean_output, parse_output
+
+from .fake_console import LOG_LINE, PASSWORD, REPLIES, USERNAME, create_app
+
+
+@pytest.fixture(autouse=True)
+def _setup(enable_custom_integrations, socket_enabled):
+    with (
+        patch("custom_components.sessy_plus_console.console.QUIET_TIME", 0.1),
+        patch("custom_components.sessy_plus_console.console.FIRST_REPLY_TIMEOUT", 0.3),
+    ):
+        yield
+
+
+@pytest.fixture
+async def device():
+    server = TestServer(create_app())
+    await server.start_server()
+    yield server
+    await server.close()
+
+
+async def _add_entry(hass, server, password=PASSWORD):
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Sessy",
+        data={
+            "host": f"http://127.0.0.1:{server.port}",
+            "username": USERNAME,
+            "password": password,
+        },
+    )
+    entry.add_to_hass(hass)
+    assert await async_setup_component(hass, "http", {})
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry
+
+
+async def _read(client, entry_id, **extra):
+    await client.send_json_auto_id(
+        {"type": f"{DOMAIN}/read", "entry_id": entry_id, **extra}
+    )
+    return await client.receive_json()
+
+
+def test_parse_values():
+    rows = {
+        row["name"]: row
+        for row in parse_output(clean_output("MCU " + LOG_LINE + REPLIES["ns_device_info 1"]))
+    }
+    assert rows["Errors"]["value"] == "0x0"
+    assert rows["Hardware serial"]["value"] == "00-00-000-001"
+    assert (rows["Phase 1"]["value"], rows["Phase 1"]["unit"]) == (238.041, "V")
+    assert (rows["MCU temp"]["value"], rows["MCU temp"]["unit"]) == (54.435, "°C")
+    assert rows["Fan 0 rpm"]["value"] == "2006, min: 0%, max: 100%"
+
+
+def test_parse_pack():
+    rows = parse_output(REPLIES["bms_pack_data"])
+    by_name = {row["name"]: row for row in rows}
+    assert {row["pack"] for row in rows} == {0}
+    assert by_name["Error bits"]["value"] == "0 0 0 0 0 0"
+    assert by_name["Pack serial numbers"]["value"] == "Wx000001, Wx000002"
+    assert by_name["Cell voltage 47"]["unit"] == "V"
+    assert by_name["Pack temp 0"]["value"] == 20.66
+
+
+async def test_nothing_is_read_until_asked(hass, device, hass_ws_client):
+    entry = await _add_entry(hass, device)
+    assert PANEL_URL in hass.data[DATA_PANELS]
+    assert device.app["received"] == []
+
+    message = await _read(await hass_ws_client(hass), entry.entry_id)
+    assert message["success"]
+    commands = message["result"]["commands"]
+    assert device.app["received"] == list(COMMANDS)
+    assert {name: data["raw"] for name, data in commands.items()} == REPLIES
+    assert all(data["error"] is None for data in commands.values())
+
+
+async def test_caller_cannot_pass_a_command(hass, device, hass_ws_client):
+    entry = await _add_entry(hass, device)
+    message = await _read(
+        await hass_ws_client(hass), entry.entry_id, command="nvs_set"
+    )
+    assert not message["success"]
+    assert device.app["received"] == []
+
+
+async def test_admin_only(hass, device, hass_ws_client, hass_read_only_access_token):
+    entry = await _add_entry(hass, device)
+    client = await hass_ws_client(hass, hass_read_only_access_token)
+    message = await _read(client, entry.entry_id)
+    assert message["error"]["code"] == "unauthorized"
+    assert device.app["received"] == []
+
+
+async def test_wrong_password_and_offline(hass, device, hass_ws_client):
+    entry = await _add_entry(hass, device, password="wrong")
+    client = await hass_ws_client(hass)
+    assert (await _read(client, entry.entry_id))["error"]["code"] == "invalid_auth"
+    await device.close()
+    assert (await _read(client, entry.entry_id))["error"]["code"] == "cannot_connect"
+
+
+async def test_missing_reply_keeps_the_rest(hass, hass_ws_client):
+    replies = {name: text for name, text in REPLIES.items() if name != "bms_stats"}
+    server = TestServer(create_app(replies))
+    await server.start_server()
+    entry = await _add_entry(hass, server)
+    message = await _read(await hass_ws_client(hass), entry.entry_id)
+    commands = message["result"]["commands"]
+    assert commands["bms_stats"]["error"] == "no_data"
+    assert commands["bms_pack_data"]["raw"] == REPLIES["bms_pack_data"]
+    await server.close()
+
+
+async def test_config_flow_and_unload(hass, device):
+    assert await async_setup_component(hass, "http", {})
+    flow = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+    data = {"host": f"127.0.0.1:{device.port}", "username": USERNAME, "password": "wrong"}
+    result = await hass.config_entries.flow.async_configure(flow["flow_id"], data)
+    assert result["errors"] == {"base": "invalid_auth"}
+    result = await hass.config_entries.flow.async_configure(
+        flow["flow_id"], {**data, "password": PASSWORD}
+    )
+    assert result["type"] == "create_entry"
+    await hass.async_block_till_done()
+    entry = result["result"]
+
+    flow = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_RECONFIGURE, "entry_id": entry.entry_id}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        flow["flow_id"], {"host": data["host"], "username": USERNAME}
+    )
+    assert result["reason"] == "reconfigure_successful"
+    await hass.async_block_till_done()
+    assert entry.data["password"] == PASSWORD
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert PANEL_URL not in hass.data[DATA_PANELS]
+    assert device.app["received"] == []

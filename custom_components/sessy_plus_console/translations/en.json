@@ -1,0 +1,32 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Sessy Plus console",
+        "description": "Use the same login as for the web page of the Sessy Plus. Only a fixed list of read commands is sent, and only when you press the button on the Sessy Console page.",
+        "data": {
+          "host": "IP address or hostname",
+          "username": "Username",
+          "password": "Password"
+        }
+      },
+      "reconfigure": {
+        "title": "Change connection",
+        "description": "Leave the password empty to keep the current one.",
+        "data": {
+          "host": "IP address or hostname",
+          "username": "Username",
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot open the console on this address.",
+      "invalid_auth": "Invalid username or password."
+    },
+    "abort": {
+      "already_configured": "This Sessy Plus is already configured.",
+      "reconfigure_successful": "Connection updated."
+    }
+  }
+}
