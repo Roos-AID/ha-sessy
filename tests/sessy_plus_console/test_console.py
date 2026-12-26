@@ -4,18 +4,17 @@ from unittest.mock import patch
 
 import pytest
 from aiohttp.test_utils import TestServer
-from pytest_homeassistant_custom_component.common import MockConfigEntry
-
 from homeassistant.components.frontend import DATA_PANELS
 from homeassistant.config_entries import SOURCE_RECONFIGURE, SOURCE_USER
 from homeassistant.setup import async_setup_component
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.sessy_plus_console.const import COMMAND_GROUPS, DOMAIN, PANEL_URL
 from custom_components.sessy_plus_console.console import (
     clean_output,
     parse_error_log,
     parse_output,
 )
+from custom_components.sessy_plus_console.const import COMMAND_GROUPS, DOMAIN, PANEL_URL
 
 from .fake_console import LOG_LINE, PASSWORD, REPLIES, USERNAME, create_app
 
@@ -64,7 +63,9 @@ async def _read(client, entry_id, group="bms", **extra):
 def test_parse_values():
     rows = {
         row["name"]: row
-        for row in parse_output(clean_output("MCU " + LOG_LINE + REPLIES["ns_device_info 1"]))
+        for row in parse_output(
+            clean_output("MCU " + LOG_LINE + REPLIES["ns_device_info 1"])
+        )
     }
     assert rows["Errors"]["value"] == "0x0"
     assert rows["Hardware serial"]["value"] == "00-00-000-001"
@@ -175,7 +176,11 @@ async def test_config_flow_and_unload(hass, device):
     flow = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": SOURCE_USER}
     )
-    data = {"host": f"127.0.0.1:{device.port}", "username": USERNAME, "password": "wrong"}
+    data = {
+        "host": f"127.0.0.1:{device.port}",
+        "username": USERNAME,
+        "password": "wrong",
+    }
     result = await hass.config_entries.flow.async_configure(flow["flow_id"], data)
     assert result["errors"] == {"base": "invalid_auth"}
     result = await hass.config_entries.flow.async_configure(

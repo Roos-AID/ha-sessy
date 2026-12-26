@@ -9,8 +9,8 @@ from typing import Any
 import aiohttp
 
 from .const import (
-    COMMAND_TIMEOUT,
     COMMAND_GROUPS,
+    COMMAND_TIMEOUT,
     CONNECT_TIMEOUT,
     CONSOLE_PATH,
     ERROR_LOG_COMMAND,
@@ -153,9 +153,7 @@ class SessyConsole:
         self._session = session
         self._url = f"{normalize_host(host)}{CONSOLE_PATH}"
         self._firmware_url = f"{normalize_host(host)}{FIRMWARE_PATH}"
-        self._headers = {
-            "Authorization": aiohttp.encode_basic_auth(username, password)
-        }
+        self._headers = {"Authorization": aiohttp.encode_basic_auth(username, password)}
         self._lock = asyncio.Lock()
 
     async def async_get_firmware(self) -> str:
@@ -202,9 +200,7 @@ class SessyConsole:
     async def _connect(self) -> aiohttp.ClientWebSocketResponse:
         try:
             async with asyncio.timeout(CONNECT_TIMEOUT):
-                return await self._session.ws_connect(
-                    self._url, headers=self._headers
-                )
+                return await self._session.ws_connect(self._url, headers=self._headers)
         except aiohttp.WSServerHandshakeError as err:
             if err.status in (401, 403):
                 raise ConsoleAuthError(f"HTTP {err.status} from {self._url}") from err

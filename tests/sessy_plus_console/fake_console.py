@@ -83,7 +83,9 @@ REPLIES = {
     "bms_pack_data": _PACK,
     "errors": _ERRORS,
 }
-LOG_LINE = "\x1b[0;32mI (12:24:41.715) ws_console: New websocket client accepted\x1b[0m\n"
+LOG_LINE = (
+    "\x1b[0;32mI (12:24:41.715) ws_console: New websocket client accepted\x1b[0m\n"
+)
 
 
 def create_app(

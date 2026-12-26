@@ -6,7 +6,6 @@ from pathlib import Path
 from typing import Any
 
 import voluptuous as vol
-
 from homeassistant.components import frontend, panel_custom, websocket_api
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
@@ -48,7 +47,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     return True
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: SessyConsoleConfigEntry) -> bool:
+async def async_setup_entry(
+    hass: HomeAssistant, entry: SessyConsoleConfigEntry
+) -> bool:
     """Prepare the client. Nothing is read until someone presses the button."""
     entry.runtime_data = SessyConsole(
         async_get_clientsession(hass),
@@ -69,7 +70,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: SessyConsoleConfigEntry)
     return True
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: SessyConsoleConfigEntry) -> bool:
+async def async_unload_entry(
+    hass: HomeAssistant, entry: SessyConsoleConfigEntry
+) -> bool:
     """Remove the panel together with the last device."""
     others = [
         other
