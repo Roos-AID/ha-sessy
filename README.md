@@ -10,7 +10,7 @@ Supported devices:
 - Sessy Dongle (Battery)
 - Sessy P1 Meter
 - Sessy CT Meter
-- Sessy Plus (local API V2: per-inverter, grid phase and PV sensors; no energy counters yet)
+- Sessy Plus (beta, local API V2: totals, per-inverter/phase power, setpoints and energy counters, grid phase voltages and PV power, current and energy. Backup power is not supported yet)
 
 Currently supported:
 - Autodiscovery
@@ -18,6 +18,7 @@ Currently supported:
 - Battery charge/discharge sensors
 - Set power strategy (select entity)
 - Set power setpoint (number entity)
+- Set the setpoint of all three phases at once (action `sessy.set_phase_setpoints`, Sessy Plus only)
 - Wifi RSSI sensor
 - Meter sensors (voltage/current/power)
 - Sessy NOM Coordinator controls (X on the meter)
