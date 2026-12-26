@@ -22,6 +22,12 @@ const NL = {
   fans: "Ventilatoren",
   fan: "Ventilator",
   speed: "Toerental",
+  log: "Foutenlogboek",
+  logLines: "regels, nieuwste bovenaan",
+  logEmpty: "Het logboek is leeg.",
+  time: "Tijd",
+  source: "Onderdeel",
+  message: "Fout",
   raw: "Ruwe console-uitvoer",
   noData: "Geen antwoord op",
   unsupported: (version, supported) =>
@@ -54,6 +60,12 @@ const EN = {
   fans: "Fans",
   fan: "Fan",
   speed: "Speed",
+  log: "Error log",
+  logLines: "lines, newest first",
+  logEmpty: "The log is empty.",
+  time: "Time",
+  source: "Source",
+  message: "Error",
   raw: "Raw console output",
   noData: "No reply to",
   unsupported: (version, supported) =>
@@ -169,6 +181,11 @@ const STYLE = `
   .grid .mark { border-color: var(--primary-color); font-weight: 600; }
   .error { padding: 12px 16px; margin-bottom: 16px; border-radius: 12px; color: var(--error-color);
     border: 1px solid var(--error-color); }
+  .log { max-height: 420px; overflow: auto; }
+  .log th { position: sticky; top: 0; background: var(--card-background-color); }
+  .log th, .log td { text-align: left; vertical-align: top; }
+  .log td:first-child { white-space: nowrap; }
+  .log td:last-child { overflow-wrap: anywhere; }
   pre { white-space: pre-wrap; font-size: 12px; }
   summary { cursor: pointer; }
 `;
@@ -347,6 +364,8 @@ class SessyPlusConsolePanel extends HTMLElement {
       this._renderPack(main, pack, packRows.filter((row) => (row.pack ?? 0) === pack));
     }
 
+    if (commands.errors) this._renderLog(main, commands.errors.entries);
+
     const raw = Object.entries(commands)
       .map(([command, data]) => `> ${command}\n${data.raw}`)
       .join("\n");
@@ -416,6 +435,42 @@ class SessyPlusConsolePanel extends HTMLElement {
     this._table(main, `${this._t("pack")} ${pack}`, null, this._merge([general]));
     this._grid(main, title("cells"), cells, cells);
     this._grid(main, title("temps"), temps, temps.filter((row) => !row.bms));
+  }
+
+  _renderLog(main, entries) {
+    const heading = el("h2", { textContent: this._t("log") });
+    const section = el("section", {}, heading);
+    main.append(section);
+    if (!entries.length) {
+      section.append(this._t("logEmpty"));
+      return;
+    }
+    heading.append(
+      " ",
+      el("small", { textContent: `${entries.length} ${this._t("logLines")}` })
+    );
+    const table = el(
+      "table",
+      {},
+      el(
+        "tr",
+        {},
+        ...["time", "source", "message"].map((key) => el("th", { textContent: this._t(key) }))
+      )
+    );
+    for (const entry of [...entries].reverse()) {
+      const time = [entry.date, entry.time].filter(Boolean).join(" ");
+      table.append(
+        el(
+          "tr",
+          {},
+          el("td", { textContent: time || "–" }),
+          el("td", { textContent: entry.source ?? "–" }),
+          el("td", { textContent: entry.message })
+        )
+      );
+    }
+    section.append(el("div", { className: "log" }, table));
   }
 
   // Put the same names of several devices on one line, in the order of the console.

@@ -67,6 +67,13 @@ _PACK = (
     + "".join(f"\tCell voltage {i:<2}: {3213 + i % 19} mV\n" for i in range(48))
 )
 
+_ERRORS = """2026/12/26 E (05:45:04.941) power_state_api: /api/v2/power/status failed, with code: 500 Internal Server Error, and message: 'Failed to request power state, with error: ESP_FAIL'
+E (05:50:11.335) network_time: Failed to request TTP sync, with comms error: ESP_ERR_NOT_FINISHED
+2026/12/26 E (13:43:46.768) network_switch: Failed to get network switch data, from reg: 0x4117, with error: AB_TIMEOUT
+E (13:43:50.277) bon_driver: Failed to communicate with BMS, register 0X2103, abort code: AB_TIMEOUT
+
+"""
+
 REPLIES = {
     "ns_device_info 1": _SWITCH,
     "ns_device_info 2": _INVERTER.format(index=2, warnings="400000000"),
@@ -74,6 +81,7 @@ REPLIES = {
     "ns_device_info 4": _INVERTER.format(index=4, warnings="        0"),
     "bms_stats": _BMS,
     "bms_pack_data": _PACK,
+    "errors": _ERRORS,
 }
 LOG_LINE = "\x1b[0;32mI (12:24:41.715) ws_console: New websocket client accepted\x1b[0m\n"
 

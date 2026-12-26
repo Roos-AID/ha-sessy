@@ -11,7 +11,11 @@ from homeassistant.config_entries import SOURCE_RECONFIGURE, SOURCE_USER
 from homeassistant.setup import async_setup_component
 
 from custom_components.sessy_plus_console.const import COMMANDS, DOMAIN, PANEL_URL
-from custom_components.sessy_plus_console.console import clean_output, parse_output
+from custom_components.sessy_plus_console.console import (
+    clean_output,
+    parse_error_log,
+    parse_output,
+)
 
 from .fake_console import LOG_LINE, PASSWORD, REPLIES, USERNAME, create_app
 
@@ -79,6 +83,21 @@ def test_parse_pack():
     assert by_name["Pack temp 0"]["value"] == 20.66
 
 
+def test_parse_error_log():
+    entries = parse_error_log(REPLIES["errors"] + "something else\n")
+    assert len(entries) == 5
+    assert entries[2] == {
+        "date": "2026-12-26",
+        "time": "13:43:46",
+        "source": "network_switch",
+        "message": "Failed to get network switch data, from reg: 0x4117, "
+        "with error: AB_TIMEOUT",
+    }
+    assert (entries[1]["date"], entries[1]["source"]) == (None, "network_time")
+    assert entries[4]["message"] == "something else"
+    assert parse_error_log("\n") == []
+
+
 async def test_nothing_is_read_until_asked(hass, device, hass_ws_client):
     entry = await _add_entry(hass, device)
     assert PANEL_URL in hass.data[DATA_PANELS]
@@ -136,13 +155,14 @@ async def test_wrong_password_and_offline(hass, device, hass_ws_client):
 
 
 async def test_missing_reply_keeps_the_rest(hass, hass_ws_client):
-    replies = {name: text for name, text in REPLIES.items() if name != "bms_stats"}
+    replies = {name: text for name, text in REPLIES.items() if name not in ("bms_stats", "errors")}
     server = TestServer(create_app(replies))
     await server.start_server()
     entry = await _add_entry(hass, server)
     message = await _read(await hass_ws_client(hass), entry.entry_id)
     commands = message["result"]["commands"]
     assert commands["bms_stats"]["error"] == "no_data"
+    assert (commands["errors"]["error"], commands["errors"]["entries"]) == (None, [])
     assert commands["bms_pack_data"]["raw"] == REPLIES["bms_pack_data"]
     await server.close()
 

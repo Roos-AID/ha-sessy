@@ -13,6 +13,7 @@ from .const import (
     COMMANDS,
     CONNECT_TIMEOUT,
     CONSOLE_PATH,
+    ERROR_LOG_COMMAND,
     FIRMWARE_PATH,
     FIRST_REPLY_TIMEOUT,
     QUIET_TIME,
@@ -23,6 +24,10 @@ from .supported_firmware import SUPPORTED_FIRMWARE
 _LOG_LINE = re.compile(r"\x1b\[0;\d+m[EWIDV] \(.*?\x1b\[0m\r?\n?", re.DOTALL)
 _ANSI = re.compile(r"\x1b\[[0-9;]*m")
 _NUMBER_WITH_UNIT = re.compile(r"^(-?\d+)(?:\s+(\S+))?$")
+# "2026/12/26 E (13:43:46.768) network_switch: Failed to ..."; the date can be missing.
+_ERROR_LINE = re.compile(
+    r"^(?:(\d{4})/(\d\d)/(\d\d) )?[A-Z] \((\d\d:\d\d:\d\d)[.\d]*\) ([^:]+): (.*)$"
+)
 _MILLI_UNITS = {
     "mV": "V",
     "mA": "A",
@@ -112,6 +117,29 @@ def parse_output(text: str) -> list[dict[str, Any]]:
     return rows
 
 
+def parse_error_log(text: str) -> list[dict[str, str | None]]:
+    """Return the lines of the error log, oldest first like the console."""
+    entries: list[dict[str, str | None]] = []
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        if match := _ERROR_LINE.match(line.strip()):
+            year, month, day, time, source, message = match.groups()
+            entries.append(
+                {
+                    "date": f"{year}-{month}-{day}" if year else None,
+                    "time": time,
+                    "source": source,
+                    "message": message,
+                }
+            )
+        else:
+            entries.append(
+                {"date": None, "time": None, "source": None, "message": line.strip()}
+            )
+    return entries
+
+
 class SessyConsole:
     """Runs the fixed list of read commands over the console websocket."""
 
@@ -189,6 +217,9 @@ class SessyConsole:
     ) -> dict[str, Any]:
         await ws.send_str(command)
         raw = clean_output(await self._receive_until_quiet(ws, FIRST_REPLY_TIMEOUT))
+        if command == ERROR_LOG_COMMAND:
+            # An empty log is a valid answer.
+            return {"entries": parse_error_log(raw), "raw": raw, "error": None}
         rows = parse_output(raw)
         return {"rows": rows, "raw": raw, "error": None if rows else "no_data"}
 

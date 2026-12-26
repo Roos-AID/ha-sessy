@@ -8,8 +8,8 @@ toont ze in tabellen. Staat los van de Sessy-integratie en van Omnibattery.
 - Open daarna **Sessy Console** in de zijbalk (alleen voor beheerders) en druk op **Uitlezen**.
 
 Er wordt niets automatisch uitgelezen en er worden geen entiteiten gemaakt. De integratie
-stuurt alleen deze vaste leescommando's: `ns_device_info 1` t/m `4`, `bms_stats` en
-`bms_pack_data` (zie `COMMANDS` in `const.py`). De console kan ook instellingen wijzigen;
+stuurt alleen deze vaste leescommando's: `ns_device_info 1` t/m `4`, `bms_stats`,
+`bms_pack_data` en `errors` (zie `COMMANDS` in `const.py`). De console kan ook instellingen wijzigen;
 voeg daarom geen vrije invoer toe.
 
 ## Ondersteunde firmware
